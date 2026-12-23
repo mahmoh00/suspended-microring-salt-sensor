@@ -1,0 +1,109 @@
+###############################################################
+# Deliverable 1.1 - width sweep of the suspended Si strip (FDE)
+# Water on all sides, 220 nm thick, lambda = 1550 nm
+# Run from the MODE script editor with your .lms file open.
+###############################################################
+
+# ---- EDIT THESE TO MATCH YOUR FILE ---------------------------
+wg      = "Si_core";   # name of the Si rectangle in the Objects Tree
+n_water = 1.3154;        # real index of water at 1550 nm (your Sellmeier fit)
+lambda  = 1.55e-6;
+resume  = true;   # true = continue an interrupted sweep (append to the file)
+widths  = linspace(0.46e-6, 0.70e-6, 13);   # resume: 460 ... 700 nm, 20 nm step
+# full sweep: resume = false;  widths = linspace(0.30e-6, 0.70e-6, 21);
+nmodes  = 10;
+# --------------------------------------------------------------
+
+format long;
+N = length(widths);
+
+neff_TE = matrix(N);  ng_TE = matrix(N);  loss_TE = matrix(N);  fw_TE = matrix(N);
+neff_TM = matrix(N);  ng_TM = matrix(N);  loss_TM = matrix(N);  fw_TM = matrix(N);
+n_guided = matrix(N); neff_3 = matrix(N);
+
+y0 = getnamed(wg, "y");
+z0 = getnamed(wg, "z");
+t  = getnamed(wg, "z span");
+
+# CSV goes next to the .lms file and is written row by row,
+# so the data survives even if Lumerical crashes later
+fname = filedirectory(currentfilename) + "/width_sweep.txt";   # .txt: safe mode blocks .csv
+if (resume == false) {
+    if (fileexists(fname)) { rm(fname); }
+    write(fname, "width_nm,neff_TE,ng_TE,loss_TE_dBcm,fwater_TE,neff_TM,ng_TM,loss_TM_dBcm,fwater_TM,n_guided,neff_mode3");
+}
+?"Writing results to: " + fname;
+
+for (i = 1:N) {
+    switchtolayout;
+    w = widths(i);
+    setnamed(wg, "y span", w);
+
+    setanalysis("number of trial modes", nmodes);
+    setanalysis("use max index", true);   # start the search from the Si index
+    nfound = findmodes;
+
+    gotTE = 0;  gotTM = 0;  count = 0;
+
+    for (m = 1:nfound) {
+        name = "FDE::data::mode" + num2str(m);
+        ne   = getdata(name, "neff");
+        if (m == 3) { neff_3(i) = real(ne); }
+
+        if (real(ne) > n_water) {            # guided (above the water light line)
+            count = count + 1;
+            tef = getdata(name, "TE polarization fraction");
+            ng  = real(getdata(name, "ng"));
+            lossdB = 10*log10(exp(1)) * 4*pi*imag(ne)/lambda / 100;   # dB/cm
+
+            # fraction of the Poynting power (along x) that is outside the Si core
+            # Px is not stored in this version -> build it from E and H
+            Ey = pinch(getdata(name, "Ey"));  Ez = pinch(getdata(name, "Ez"));
+            Hy = pinch(getdata(name, "Hy"));  Hz = pinch(getdata(name, "Hz"));
+            P  = 0.5 * real(Ey*conj(Hz) - Ez*conj(Hy));
+            y = getdata(name, "y");
+            z = getdata(name, "z");
+            Y = meshgridx(y, z);
+            Z = meshgridy(y, z);
+            incore = (abs(Y - y0) <= w/2) * (abs(Z - z0) <= t/2);
+            Ptot  = integrate2(P, 1:2, y, z);
+            Pcore = integrate2(P*incore, 1:2, y, z);
+            fwat  = 1 - Pcore/Ptot;
+
+            if (tef > 0.5 & gotTE == 0) {
+                neff_TE(i) = real(ne); ng_TE(i) = ng; loss_TE(i) = lossdB; fw_TE(i) = fwat; gotTE = 1;
+            }
+            if (tef <= 0.5 & gotTM == 0) {
+                neff_TM(i) = real(ne); ng_TM(i) = ng; loss_TM(i) = lossdB; fw_TM(i) = fwat; gotTM = 1;
+            }
+        }
+    }
+    n_guided(i) = count;
+    ?"w = " + num2str(w*1e9) + " nm : guided modes = " + num2str(count);
+
+    write(fname, num2str(w*1e9) + "," + num2str(neff_TE(i)) + "," + num2str(ng_TE(i)) + "," +
+                 num2str(loss_TE(i)) + "," + num2str(fw_TE(i)) + "," + num2str(neff_TM(i)) + "," +
+                 num2str(ng_TM(i)) + "," + num2str(loss_TM(i)) + "," + num2str(fw_TM(i)) + "," +
+                 num2str(n_guided(i)) + "," + num2str(neff_3(i)));
+}
+?"Saved " + fname;
+
+# put the layout back to the design width
+switchtolayout;
+setnamed(wg, "y span", 0.4e-6);
+
+wn = widths*1e9;
+
+plot(wn, neff_TE, neff_TM, "Waveguide width (nm)", "Effective index n_eff", "n_eff vs width (suspended, water)");
+legend("TE0", "TM0");
+
+plot(wn, ng_TE, ng_TM, "Waveguide width (nm)", "Group index n_g", "n_g vs width (suspended, water)");
+legend("TE0", "TM0");
+
+plot(wn, fw_TE*100, fw_TM*100, "Waveguide width (nm)", "Power in water (%)", "Modal power fraction in water");
+legend("TE0", "TM0");
+
+plot(wn, neff_3, n_water + 0*wn, "Waveguide width (nm)", "n_eff", "3rd mode vs water index (single-mode limit)");
+legend("3rd mode", "n_water");
+
+plot(wn, n_guided, "Waveguide width (nm)", "Number of guided modes", "Guided mode count");

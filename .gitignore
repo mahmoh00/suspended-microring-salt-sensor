@@ -1,0 +1,7 @@
+*.log
+*_my_run*
+backup*
+*.rar
+*.zip
+__pycache__/
+~$*

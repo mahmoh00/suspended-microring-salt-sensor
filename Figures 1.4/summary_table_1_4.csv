@@ -1,0 +1,8 @@
+﻿Parameter,Chosen design (TE0),"TM0, for comparison"
+Core width × thickness,400 × 220 nm,400 × 220 nm
+Polarization,TE (TE0),TM (TM0)
+Effective index n_eff,2.1766,1.5385
+Group index n_g,4.602,3.401
+Sensitivity ∂n_eff/∂n_clad,0.387,1.235
+Modal power in water,24.0 %,67.3 %
+Water-absorption loss,20.3 dB/cm,64.8 dB/cm

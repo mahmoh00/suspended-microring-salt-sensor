@@ -1,0 +1,21 @@
+# Prints kappa^2 and t^2 from the coupler simulation (MEMS_RING_FDTD).
+# Run it in FDTD AFTER the simulation has finished. It changes nothing in the project.
+groupscope("::model");
+gap = 0.2e-6 - getnamed("ring_group","y");          # ring_group y = 0 is a 200 nm gap
+
+Tt = getresult("through","T");                      # stays in the bus:  t^2
+Ta = getresult("ring_group::arc","T");              # goes into the ring: kappa^2
+lam = Tt.lambda;
+t2 = abs(Tt.T);                                     # abs: power moving in -y is negative
+k2 = abs(Ta.T);
+
+out = "wavelength_nm  t^2  kappa^2  sum" + endl;
+for (i = 1:length(lam)) {
+  out = out + num2str(lam(i)*1e9) + "  " + num2str(t2(i)) + "  " + num2str(k2(i)) + "  " + num2str(t2(i)+k2(i)) + endl;
+}
+t2_1550 = interp(t2, lam, 1550e-9);
+k2_1550 = interp(k2, lam, 1550e-9);
+out = out + endl + "gap = " + num2str(round(gap*1e9)) + " nm" + endl;
+out = out + "At 1550 nm:  t^2 = " + num2str(t2_1550) + "   t = " + num2str(sqrt(t2_1550)) + "   kappa^2 = " + num2str(k2_1550) + endl;
+?out;
+write(filedirectory(currentfilename) + "/coupler_gap_" + num2str(round(gap*1e9)) + "nm.txt", out, "overwrite");

@@ -1,0 +1,56 @@
+###############################################################
+# Re-run of the 300 nm point only (the sweep's first point was
+# spurious). Searches near n = 2.0 instead of the max index.
+# Writes width_300.txt - does NOT touch width_sweep.txt.
+###############################################################
+
+wg      = "Si_core";
+n_water = 1.3154;
+lambda  = 1.55e-6;
+w       = 0.30e-6;
+
+format long;
+y0 = getnamed(wg, "y");
+z0 = getnamed(wg, "z");
+t  = getnamed(wg, "z span");
+
+switchtolayout;
+setnamed(wg, "y span", w);
+setanalysis("number of trial modes", 10);
+setanalysis("use max index", false);
+setanalysis("search", "near n");
+setanalysis("n", 2.0);
+nfound = findmodes;
+
+fname = filedirectory(currentfilename) + "/width_300.txt";
+if (fileexists(fname)) { rm(fname); }
+write(fname, "mode,neff_real,neff_imag,ng,loss_dBcm,TE_fraction,fwater");
+
+count = 0;
+for (m = 1:nfound) {
+    name = "FDE::data::mode" + num2str(m);
+    ne   = getdata(name, "neff");
+    tef  = getdata(name, "TE polarization fraction");
+    ng   = real(getdata(name, "ng"));
+    lossdB = 10*log10(exp(1)) * 4*pi*imag(ne)/lambda / 100;
+
+    Ey = pinch(getdata(name, "Ey"));  Ez = pinch(getdata(name, "Ez"));
+    Hy = pinch(getdata(name, "Hy"));  Hz = pinch(getdata(name, "Hz"));
+    P  = 0.5 * real(Ey*conj(Hz) - Ez*conj(Hy));
+    y = getdata(name, "y");  z = getdata(name, "z");
+    Y = meshgridx(y, z);     Z = meshgridy(y, z);
+    incore = (abs(Y - y0) <= w/2) * (abs(Z - z0) <= t/2);
+    fwat = 1 - integrate2(P*incore, 1:2, y, z) / integrate2(P, 1:2, y, z);
+
+    if (real(ne) > n_water) { count = count + 1; }
+    ?"mode " + num2str(m) + ": neff = " + num2str(real(ne)) + "  TE frac = " + num2str(tef) +
+     "  ng = " + num2str(ng) + "  loss = " + num2str(lossdB) + " dB/cm  water = " + num2str(fwat*100) + " %";
+    write(fname, num2str(m) + "," + num2str(real(ne)) + "," + num2str(imag(ne)) + "," + num2str(ng) + "," +
+                 num2str(lossdB) + "," + num2str(tef) + "," + num2str(fwat));
+}
+?"Guided modes (neff > n_water): " + num2str(count);
+?"Saved " + fname;
+
+# back to the design width
+switchtolayout;
+setnamed(wg, "y span", 0.4e-6);

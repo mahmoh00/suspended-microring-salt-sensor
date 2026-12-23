@@ -1,0 +1,91 @@
+###############################################################
+# Deliverable 1.2 - waveguide sensitivity d(neff)/d(n_clad) vs width
+# Central difference: water index n_water - dn and n_water + dn.
+#
+# The water is the FDE background, so the script adds a temporary
+# rectangle "water_pert" that fills the FDE window with a plain
+# dielectric of index n_water +/- dn. Its mesh order (3) is lower
+# priority than the Si core (2), so the core stays silicon.
+# The rectangle is deleted at the end.
+# If you STOP the script early: delete "water_pert" from the
+# Objects Tree (or run the RESTORE block at the bottom) before saving.
+#
+# Results: sensitivity_1_2.txt (written row by row; safe to stop)
+###############################################################
+
+# ---- EDIT THESE TO MATCH YOUR FILE ---------------------------
+wg      = "Si_core";
+fde     = "FDE";         # name of the FDE region in the Objects Tree
+n_water = 1.3154;
+dn      = 0.002;         # index step (5 wt% NaCl is about +0.009)
+resume  = false;         # true = append to an interrupted run
+widths  = [0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70] * 1e-6;
+# --------------------------------------------------------------
+
+format long;
+N = length(widths);
+
+switchtolayout;
+# remove a leftover box from an earlier, stopped run
+select("water_pert");
+if (getnumber > 0) { delete; }
+
+# temporary water box, larger than the FDE window
+addrect;
+set("name", "water_pert");
+set("x", getnamed(fde, "x"));  set("x span", 1e-6);
+set("y", getnamed(fde, "y"));  set("y span", getnamed(fde, "y span") + 2e-6);
+set("z", getnamed(fde, "z"));  set("z span", getnamed(fde, "z span") + 2e-6);
+set("material", "<Object defined dielectric>");
+set("index", n_water);
+set("override mesh order from material database", true);
+set("mesh order", 3);
+?"Added temporary water box 'water_pert' (mesh order 3, behind the Si core)";
+
+fname = filedirectory(currentfilename) + "/sensitivity_1_2.txt";
+if (resume == false) {
+    if (fileexists(fname)) { rm(fname); }
+    write(fname, "width_nm,neff_TE_minus,neff_TE_plus,S_TE,neff_TM_minus,neff_TM_plus,S_TM");
+}
+
+setanalysis("number of trial modes", 8);
+setanalysis("use max index", false);
+setanalysis("search", "near n");
+setanalysis("n", 2.7);                # above TE0, well below the Si index
+
+for (i = 1:N) {
+    w = widths(i);
+    nte = matrix(2);  ntm = matrix(2);
+    nclad = [n_water - dn, n_water + dn];
+
+    for (k = 1:2) {
+        switchtolayout;
+        setnamed(wg, "y span", w);
+        setnamed("water_pert", "index", nclad(k));
+        nf = findmodes;
+
+        gotTE = 0;  gotTM = 0;
+        for (m = 1:nf) {
+            name = "FDE::data::mode" + num2str(m);
+            ne = real(getdata(name, "neff"));
+            if (ne > nclad(k) & ne < 3.3) {          # guided, not a spurious bulk-Si mode
+                tef = getdata(name, "TE polarization fraction");
+                if (tef > 0.5 & gotTE == 0) { nte(k) = ne; gotTE = 1; }
+                if (tef <= 0.5 & gotTM == 0) { ntm(k) = ne; gotTM = 1; }
+            }
+        }
+    }
+
+    S_TE = (nte(2) - nte(1)) / (2*dn);
+    S_TM = (ntm(2) - ntm(1)) / (2*dn);
+    ?"w = " + num2str(w*1e9) + " nm :  S_TE = " + num2str(S_TE) + "   S_TM = " + num2str(S_TM);
+    write(fname, num2str(w*1e9) + "," + num2str(nte(1)) + "," + num2str(nte(2)) + "," + num2str(S_TE) + "," +
+                 num2str(ntm(1)) + "," + num2str(ntm(2)) + "," + num2str(S_TM));
+}
+?"Saved " + fname;
+
+# ---- RESTORE (run these by hand if you stopped the script) ----
+switchtolayout;
+select("water_pert"); delete;
+setnamed(wg, "y span", 0.4e-6);
+?"Temporary water box removed; width back to 400 nm";

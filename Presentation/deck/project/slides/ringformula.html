@@ -1,0 +1,17 @@
+<section id="ringformula" class="page" data-transition="fade" data-transition-style="400ms">
+<img class="bg" src="/_blob/ee010e9d3407b67c278de4b1035887bd" alt="" data-alt="decorative">
+<h2>Ring model and critical coupling</h2>
+<div style="position:absolute;left:128px;top:220px;width:1064px;height:252px;box-sizing:border-box;background:#EAF2F9;border-radius:16px;padding:32px 0 0">
+<div style="display:flex;align-items:center;justify-content:center;gap:28px">
+<p style="font-size:50px;font-weight:700;color:#0B5F9F;white-space:nowrap">T(λ) =</p>
+<div style="width:640px"><p style="font-size:44px;font-weight:700;color:#0B5F9F;text-align:center;white-space:nowrap">a² − 2at cos φ + t²</p><hr style="border:none;border-top:3px solid #0B5F9F;margin:8px 0"><p style="font-size:44px;font-weight:700;color:#0B5F9F;text-align:center;white-space:nowrap">1 − 2at cos φ + a²t²</p></div></div>
+<p style="font-size:32px;text-align:center;margin-top:16px;white-space:nowrap">φ = 2πn<sub>eff</sub>L/λ, &nbsp; L = 2πR</p></div><div style="position:absolute;left:128px;top:496px;width:1064px"><table data-cells class="tb tight"><tr><th style="width:17%;background:#0B5F9F;color:#FFFFFF">Term</th><th style="background:#0B5F9F;color:#FFFFFF">Meaning</th></tr>
+<tr><td style="color:#0B5F9F;font-weight:700">T</td><td>power transmission at the through port</td></tr>
+<tr style="background:#EAF2F9"><td style="color:#0B5F9F;font-weight:700">a</td><td>round-trip amplitude: a = 10<sup>−αL/20</sup>, a = 1 means no loss</td></tr>
+<tr><td style="color:#0B5F9F;font-weight:700">t</td><td>self-coupling, the amplitude that stays in the bus; κ² = 1 − t²</td></tr>
+<tr style="background:#EAF2F9"><td style="color:#0B5F9F;font-weight:700">φ</td><td>round-trip phase; resonance when φ = 2πm</td></tr>
+<tr><td style="color:#0B5F9F;font-weight:700">n<sub>eff</sub>(λ)</td><td>n<sub>eff</sub> + (n<sub>eff</sub> − n<sub>g</sub>)(λ − λ<sub>0</sub>)/λ<sub>0</sub>, so the FSR follows n<sub>g</sub></td></tr>
+</table></div><div class="stats" style="left:1224px;top:220px;width:568px;grid-template-columns:repeat(1, 1fr)"><div class="met"><p class="v">a = 0.9926</p><p class="k">20.45 dB/cm over L = 31.4 µm is 0.064&nbsp;dB per round trip</p></div><div class="met"><p class="v">κ² = 1.47%</p><p class="k">critical coupling needs t = a, so κ²&nbsp;=&nbsp;1&nbsp;−&nbsp;a²</p></div><div class="met"><p class="v">gap ≈ 263 nm</p><p class="k">from the κ²(gap) curve; check run: κ²&nbsp;=&nbsp;1.50%, t = 0.9924</p></div></div>
+<p class="foot num"></p>
+<aside>At resonance the cosine is 1, so T becomes (a minus t) squared over (1 minus at) squared. It falls to zero when t equals a, which is critical coupling. The loss of 20.45 dB/cm is water absorption plus bend loss.</aside>
+</section>

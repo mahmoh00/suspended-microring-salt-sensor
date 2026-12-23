@@ -1,0 +1,144 @@
+###############################################################
+# Deliverable 1.2 - bend loss vs radius, suspended Si strip in water
+# Width 400 nm, TE0 and TM0, FDE "bent waveguide" option.
+#
+# bend loss = total loss of the bent mode - loss of the straight mode
+# (the straight run, R = 0 in the list, is the water-absorption
+#  reference computed with the same settings).
+#
+# Radiation must leave the window, so the four FDE boundaries are
+# switched to PML for this run and put back at the end.
+# If you STOP early, run the RESTORE block at the bottom by hand.
+#
+# Results: bend_1_2.txt (written row by row; safe to stop)
+###############################################################
+
+# ---- EDIT THESE TO MATCH YOUR FILE ---------------------------
+wg      = "Si_core";
+fde     = "FDE";
+w       = 0.40e-6;
+lambda  = 1.55e-6;
+radii   = [0, 3, 3.5, 4, 5, 6, 7, 8, 10, 12, 15, 20] * 1e-6;   # 0 = straight reference
+# R must be larger than half the FDE window width (the inner edge of the
+# window must not cross the bend centre); smaller radii are skipped below.
+resume  = false;
+# --------------------------------------------------------------
+
+format long;
+N = length(radii);
+dB = 10*log10(exp(1));
+
+switchtolayout;
+setnamed(wg, "y span", w);
+y0 = getnamed(wg, "y");  z0 = getnamed(wg, "z");  t = getnamed(wg, "z span");
+
+# remember the boundaries, then use PML so bend radiation is absorbed
+bc_names = {"y min bc", "y max bc", "z min bc", "z max bc"};
+bc_orig  = {"", "", "", ""};
+for (b = 1:4) {
+    bc_orig{b} = getnamed(fde, bc_names{b});
+    setnamed(fde, bc_names{b}, "PML");
+}
+?"FDE boundaries were: " + bc_orig{1} + ", " + bc_orig{2} + ", " + bc_orig{3} + ", " + bc_orig{4} + "  -> PML for this run";
+
+setanalysis("number of trial modes", 10);
+setanalysis("use max index", false);
+setanalysis("search", "near n");
+setanalysis("n", 2.3);
+setanalysis("bend orientation", 0);        # bend in the wafer plane (mode should shift along y)
+
+base  = filedirectory(currentfilename) + "/bend_1_2";
+fname = base + ".txt";
+if (resume == false) {
+    # safe mode blocks rm -> never delete; pick a free name instead (bend_1_2_run2.txt, ...)
+    for (j = 2:50) { if (fileexists(fname)) { fname = base + "_run" + num2str(j) + ".txt"; } }
+    ?"Writing results to: " + fname;
+    write(fname, "radius_um,pol,neff_real,loss_total_dBcm,bend_loss_dBcm,bend_loss_dB_per_90deg,y_shift_nm,z_shift_nm,confinement");
+}
+
+loss_ref_TE = 0;  loss_ref_TM = 0;
+
+y_half = getnamed(fde, "y span") / 2;
+?"FDE window half-width = " + num2str(y_half*1e6) + " um -> radii must be larger than this";
+
+for (i = 1:N) {
+    R = radii(i);
+    if (R > 0 & R <= y_half + 0.2e-6) {
+        ?"R = " + num2str(R*1e6) + " um: SKIPPED (inside edge of the window would cross the bend centre)";
+    } else {
+    switchtolayout;
+    if (R == 0) {
+        setanalysis("bent waveguide", false);
+    } else {
+        setanalysis("bent waveguide", true);
+        setanalysis("bend radius", R);
+    }
+    setanalysis("use max index", false);
+    setanalysis("search", "near n");
+    setanalysis("n", 2.3);
+    nf = findmodes;
+    if (nf == 0) {
+        # no modes near n = 2.3 -> retry from the max index (spurious modes are filtered below)
+        ?"R = " + num2str(R*1e6) + " um: no modes near n = 2.3, retrying with 'use max index'";
+        switchtolayout;
+        setanalysis("use max index", true);
+        nf = findmodes;
+    }
+    ?"R = " + num2str(R*1e6) + " um: solver returned " + num2str(nf) + " modes";
+    if (nf == 0) { ?"   -> 0 modes: if the console shows a license (FlexNet) warning above, the solver did not run at all"; }
+
+    gotTE = 0;  gotTM = 0;
+    if (nf > 0) {                  # (in Lumerical, 1:0 still runs the loop once)
+    for (m = 1:nf) {
+        name = "FDE::data::mode" + num2str(m);
+        ne = getdata(name, "neff");
+        if (real(ne) < 3.3) {
+            # how much of |E|^2 sits on/near the core (rejects radiation and box modes)
+            Ex = pinch(getdata(name, "Ex"));  Ey = pinch(getdata(name, "Ey"));  Ez = pinch(getdata(name, "Ez"));
+            I = abs(Ex)^2 + abs(Ey)^2 + abs(Ez)^2;
+            y = getdata(name, "y");  z = getdata(name, "z");
+            Y = meshgridx(y, z);  Z = meshgridy(y, z);
+            near = (abs(Y - y0) <= w/2 + 0.3e-6) * (abs(Z - z0) <= t/2 + 0.3e-6);
+            Itot = integrate2(I, 1:2, y, z);
+            conf = integrate2(I*near, 1:2, y, z) / Itot;
+
+            if (conf > 0.4) {
+                tef = getdata(name, "TE polarization fraction");
+                isTE = (tef > 0.5);
+                if ((isTE & gotTE == 0) | (isTE == 0 & gotTM == 0)) {
+                    yc = integrate2(I*Y, 1:2, y, z) / Itot - y0;
+                    zc = integrate2(I*Z, 1:2, y, z) / Itot - z0;
+                    loss = dB * 4*pi*imag(ne)/lambda / 100;          # dB/cm
+                    if (isTE) { pol = "TE"; gotTE = 1; } else { pol = "TM"; gotTM = 1; }
+
+                    if (R == 0) {
+                        if (isTE) { loss_ref_TE = loss; } else { loss_ref_TM = loss; }
+                        bl = 0;
+                    } else {
+                        if (isTE) { bl = loss - loss_ref_TE; } else { bl = loss - loss_ref_TM; }
+                    }
+                    bl90 = bl * (pi*R/2) * 100;                        # dB per 90-degree bend
+
+                    ?"R = " + num2str(R*1e6) + " um  " + pol + ":  neff = " + num2str(real(ne)) +
+                     "  total = " + num2str(loss) + " dB/cm  bend = " + num2str(bl) + " dB/cm (" +
+                     num2str(bl90) + " dB/90deg)  shift y = " + num2str(yc*1e9) + " nm, z = " + num2str(zc*1e9) + " nm";
+                    write(fname, num2str(R*1e6) + "," + pol + "," + num2str(real(ne)) + "," + num2str(loss) + "," +
+                                 num2str(bl) + "," + num2str(bl90) + "," + num2str(yc*1e9) + "," +
+                                 num2str(zc*1e9) + "," + num2str(conf));
+                }
+            }
+        }
+    }
+    }                              # end if (nf > 0)
+    if (gotTE == 0) { ?"R = " + num2str(R*1e6) + " um: no confined TE0 mode found"; }
+    if (gotTM == 0) { ?"R = " + num2str(R*1e6) + " um: no confined TM0 mode found"; }
+    }                              # end of "not skipped"
+}
+?"Saved " + fname;
+
+# ---- RESTORE (run these by hand if you stopped the script) ----
+switchtolayout;
+setanalysis("bent waveguide", false);
+for (b = 1:4) { setnamed(fde, bc_names{b}, bc_orig{b}); }
+setnamed(wg, "y span", 0.4e-6);
+?"Straight waveguide, original boundaries and 400 nm width restored";

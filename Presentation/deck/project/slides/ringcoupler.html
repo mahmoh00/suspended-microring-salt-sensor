@@ -1,0 +1,13 @@
+<section id="ringcoupler" class="page" data-transition="fade" data-transition-style="400ms">
+<img class="bg" src="/_blob/ee010e9d3407b67c278de4b1035887bd" alt="" data-alt="decorative">
+<h2>Directional coupler: κ² vs bus–ring gap</h2>
+<div class="fig" style="left:112px;top:204px;width:722px;height:722px"><img src="/_blob/8d6b246b41266070206d1521ed6cf156" alt="Two charts against gap: power coupling falls from 0.084 at 150 nm to 0.0083 at 300 nm on a log scale, and through coupling t rises. Critical coupling is marked near 264 nm" style="width:690px;height:690px;object-fit:contain"></div><div style="position:absolute;left:880px;top:220px;width:912px"><table data-cells class="tb tight"><tr><th style="width:40%;background:#0B5F9F;color:#FFFFFF">Gap (nm)</th><th style="width:30%;text-align:center;background:#0B5F9F;color:#FFFFFF">κ²</th><th style="width:30%;text-align:center;background:#0B5F9F;color:#FFFFFF">t²</th></tr>
+<tr><td style="color:#0B5F9F;font-weight:700">150</td><td style="text-align:center">0.0836</td><td style="text-align:center">0.9163</td></tr>
+<tr style="background:#EAF2F9"><td style="color:#0B5F9F;font-weight:700">200</td><td style="text-align:center">0.0386</td><td style="text-align:center">0.9613</td></tr>
+<tr><td style="color:#0B5F9F;font-weight:700">250</td><td style="text-align:center">0.0179</td><td style="text-align:center">0.9820</td></tr>
+<tr style="background:#FDE3D9"><td style="color:#0B5F9F;font-weight:700">263 (at 1550 nm)</td><td style="text-align:center">0.0150</td><td style="text-align:center">0.9848</td></tr>
+<tr><td style="color:#0B5F9F;font-weight:700">300</td><td style="text-align:center">0.0083</td><td style="text-align:center">0.9915</td></tr>
+</table><p class="small" style="margin-top:14px">FDTD (TE<sub>0</sub>, w = 400 nm, R = 5 µm, 25 nm mesh) at 1548.4 nm. The 263 nm row is read at 1550 nm. κ² + t² ≥ 0.9998 in every run.</p><ul class="bul" style="margin-top:22px"><li>The evanescent tails overlap less as the gap grows: κ² ∝ exp(−gap/L<sub>d</sub>) with L<sub>d</sub> ≈ 65 nm, so each extra 50 nm cuts κ² by about 2.2×.</li><li>The log plot is a straight line, and κ² + t² ≈ 1 shows that radiation and reflection are negligible.</li></ul></div>
+<p class="foot num"></p>
+<aside>The round points are FDTD results and the line is interpolated. The highlighted row is the gap we chose. Critical coupling is at about 264 nm by interpolation, so 263 nm is very close to it.</aside>
+</section>

@@ -1,0 +1,3 @@
+case,resonance_nm,FSR_nm,FWHM_nm,Q_loaded,Q_intrinsic,ER_dB,finesse
+t = a (ideal critical coupling),1551.931,16.66,0.0784,19785,39568,inf,212
+"t = 0.99239 (FDTD, gap 263 nm)",1551.931,16.66,0.0797,19466,39568,35.8,209

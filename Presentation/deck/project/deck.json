@@ -1,0 +1,74 @@
+{
+  "v": 5,
+  "attachments": {},
+  "cover": "cover",
+  "createdOnFiles": {
+    "at": "2026-12-22T19:08:09Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "faces": {
+    "carlito": {
+      "family": "Carlito",
+      "href": "https://fonts.googleapis.com/css2?family=Carlito:ital,wght@0,400;0,700;1,400;1,700&display=swap"
+    }
+  },
+  "format": {
+    "shared": [
+      "project/deck.css"
+    ],
+    "v": 1
+  },
+  "lists": "css",
+  "order": [
+    "cover",
+    "principle",
+    "model",
+    "fdesetup",
+    "indices",
+    "groupindex",
+    "singlemode",
+    "waterpower",
+    "sensitivity",
+    "loss",
+    "bend",
+    "suspended",
+    "modeswap",
+    "suspended2",
+    "polarization",
+    "summary",
+    "design",
+    "fdtdsetup",
+    "ringcoupler",
+    "ringformula",
+    "ringspectrum",
+    "icsetup",
+    "interconnect",
+    "ringsummary",
+    "next",
+    "references",
+    "lossformulas"
+  ],
+  "sections": {
+    "s1": {
+      "description": "What the sensor does and how it was simulated",
+      "start": "cover"
+    },
+    "s2": {
+      "description": "Phase 1: choosing the waveguide",
+      "start": "indices"
+    },
+    "s3": {
+      "before": "next",
+      "description": "Phase 2: the ring in pure water",
+      "seq": 0,
+      "start": "design"
+    },
+    "s4": {
+      "before": null,
+      "description": "Remaining work and references",
+      "start": "next"
+    }
+  },
+  "title": "Suspended silicon microring salt sensor"
+}

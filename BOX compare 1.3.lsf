@@ -1,0 +1,162 @@
+###############################################################
+# Deliverable 1.3 - conventional (non-suspended) waveguide:
+# same Si strip on a 2 um BOX (SiO2) over a Si substrate,
+# water only above and on the sides.
+#
+# Per width: 1 nominal solve (real water background -> neff, ng,
+# loss, power in water / oxide) + 2 solves with the water index
+# at n_water -/+ dn -> sensitivity S = d(neff)/d(n_clad).
+#
+# The script ADDS three temporary objects (BOX_1_3, SUB_1_3,
+# water_pert) and DELETES them at the end. If you stop it early,
+# run the RESTORE block at the bottom (or delete them by hand)
+# before saving the project.
+#
+# Results: box_1_3.txt (row by row; safe to stop)
+###############################################################
+
+# ---- EDIT THESE TO MATCH YOUR FILE ---------------------------
+wg      = "Si_core";
+fde     = "FDE";
+n_water = 1.3154;
+n_box   = 1.444;          # SiO2 at 1550 nm: a mode is guided only if neff > n_box
+dn      = 0.002;
+lambda  = 1.55e-6;
+t_box   = 2e-6;
+widths  = [0.65] * 1e-6;               # check run at 650 nm (TM0 kink)
+warmup  = true;                        # one throw-away solve first: the first solve after opening the project has given spurious modes twice
+# full sweep: widths = [0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70] * 1e-6;
+# --------------------------------------------------------------
+
+format long;
+N  = length(widths);
+dB = 10*log10(exp(1));
+
+switchtolayout;
+# clean up leftovers from an earlier, stopped run
+select("BOX_1_3");    if (getnumber > 0) { delete; }
+select("SUB_1_3");    if (getnumber > 0) { delete; }
+select("water_pert"); if (getnumber > 0) { delete; }
+
+y0 = getnamed(wg, "y");  z0 = getnamed(wg, "z");  t = getnamed(wg, "z span");
+zb = z0 - t/2;                                   # top of the BOX = bottom of the core
+xc = getnamed(fde, "x");  yc = getnamed(fde, "y");  zc = getnamed(fde, "z");
+ys = getnamed(fde, "y span") + 2e-6;
+zmin = zc - getnamed(fde, "z span")/2;
+
+# BOX runs through the bottom of the window (semi-infinite oxide).
+# A Si substrate inside the window made the solver fail ("no modes were found"),
+# so substrate leakage through the 2 um BOX is NOT included - state this in the report.
+addrect;  set("name", "BOX_1_3");
+set("x", xc); set("x span", 1e-6); set("y", yc); set("y span", ys);
+set("z min", zmin - 1e-6); set("z max", zb);
+set("material", "SiO2 (Glass) - Palik");
+
+addrect;  set("name", "water_pert");             # used only for the sensitivity solves
+set("x", xc); set("x span", 1e-6); set("y", yc); set("y span", ys);
+set("z", zc); set("z span", getnamed(fde, "z span") + 2e-6);
+set("material", "<Object defined dielectric>");
+set("index", n_water);
+set("override mesh order from material database", true);
+set("mesh order", 5);                             # lowest priority: Si core, BOX, substrate win
+set("enabled", false);
+?"Added BOX_1_3 (SiO2 from the core bottom through the window bottom) and water_pert (disabled)";
+
+setanalysis("number of trial modes", 10);
+setanalysis("use max index", false);
+setanalysis("search", "near n");
+setanalysis("n", 2.7);
+
+base  = filedirectory(currentfilename) + "/box_1_3";
+fname = base + ".txt";
+for (j = 2:50) { if (fileexists(fname)) { fname = base + "_run" + num2str(j) + ".txt"; } }
+?"Writing results to: " + fname;
+write(fname, "width_nm,neff_TE,ng_TE,loss_TE_dBcm,fwater_TE,fox_TE,S_TE,neff_TM,ng_TM,loss_TM_dBcm,fwater_TM,fox_TM,S_TM,n_guided");
+
+if (warmup) {
+    switchtolayout;
+    setnamed(wg, "y span", widths(1));
+    setnamed("water_pert", "enabled", false);
+    nw = findmodes;
+    ?"Warm-up solve done (" + num2str(nw) + " modes, discarded)";
+}
+
+for (i = 1:N) {
+    w = widths(i);
+
+    # ---------- nominal solve: real water background ----------
+    switchtolayout;
+    setnamed(wg, "y span", w);
+    setnamed("water_pert", "enabled", false);
+    nf = findmodes;
+
+    r = matrix(2, 5);     # rows TE, TM ; cols neff, ng, loss, fwater, fox
+    got = [0, 0];  count = 0;
+    if (nf > 0) {
+    for (m = 1:nf) {
+        name = "FDE::data::mode" + num2str(m);
+        ne = getdata(name, "neff");
+        if (real(ne) > n_box & real(ne) < 3.3) {
+            count = count + 1;
+            tef = getdata(name, "TE polarization fraction");
+            ?"   guided mode " + num2str(m) + ": neff = " + num2str(real(ne)) + "   TE fraction = " + num2str(tef);
+            if (tef > 0.5) { p = 1; } else { p = 2; }
+            if (got(p) == 0) {
+                Ey = pinch(getdata(name, "Ey"));  Ez = pinch(getdata(name, "Ez"));
+                Hy = pinch(getdata(name, "Hy"));  Hz = pinch(getdata(name, "Hz"));
+                P  = 0.5 * real(Ey*conj(Hz) - Ez*conj(Hy));
+                y = getdata(name, "y");  z = getdata(name, "z");
+                Y = meshgridx(y, z);  Z = meshgridy(y, z);
+                incore = (abs(Y - y0) <= w/2) * (abs(Z - z0) <= t/2);
+                inwat  = (1 - incore) * (Z >= zb);
+                inox   = (Z < zb);
+                Pt = integrate2(P, 1:2, y, z);
+                r(p, 1) = real(ne);
+                r(p, 2) = real(getdata(name, "ng"));
+                r(p, 3) = dB * 4*pi*imag(ne)/lambda / 100;
+                r(p, 4) = integrate2(P*inwat, 1:2, y, z) / Pt;
+                r(p, 5) = integrate2(P*inox,  1:2, y, z) / Pt;
+                got(p) = 1;
+            }
+        }
+    }
+    }
+
+    # ---------- sensitivity: water index -/+ dn ----------
+    S = matrix(2);  nm = matrix(2, 2);
+    nclad = [n_water - dn, n_water + dn];
+    for (k = 1:2) {
+        switchtolayout;
+        setnamed("water_pert", "enabled", true);
+        setnamed("water_pert", "index", nclad(k));
+        nf = findmodes;
+        g = [0, 0];
+        if (nf > 0) {
+        for (m = 1:nf) {
+            name = "FDE::data::mode" + num2str(m);
+            ne = real(getdata(name, "neff"));
+            if (ne > n_box & ne < 3.3) {
+                tef = getdata(name, "TE polarization fraction");
+                if (tef > 0.5) { p = 1; } else { p = 2; }
+                if (g(p) == 0) { nm(p, k) = ne; g(p) = 1; }
+            }
+        }
+        }
+    }
+    for (p = 1:2) { S(p) = (nm(p, 2) - nm(p, 1)) / (2*dn); }
+
+    ?"w = " + num2str(w*1e9) + " nm: TE neff " + num2str(r(1,1)) + ", water " + num2str(r(1,4)*100) + " %, S " + num2str(S(1)) +
+     " | TM neff " + num2str(r(2,1)) + ", water " + num2str(r(2,4)*100) + " %, S " + num2str(S(2)) + " | guided " + num2str(count);
+    write(fname, num2str(w*1e9) + "," +
+                 num2str(r(1,1)) + "," + num2str(r(1,2)) + "," + num2str(r(1,3)) + "," + num2str(r(1,4)) + "," + num2str(r(1,5)) + "," + num2str(S(1)) + "," +
+                 num2str(r(2,1)) + "," + num2str(r(2,2)) + "," + num2str(r(2,3)) + "," + num2str(r(2,4)) + "," + num2str(r(2,5)) + "," + num2str(S(2)) + "," +
+                 num2str(count));
+}
+?"Saved " + fname;
+
+# ---- RESTORE (run these by hand if you stopped the script) ----
+switchtolayout;
+select("BOX_1_3");    delete;
+select("water_pert"); delete;
+setnamed(wg, "y span", 0.4e-6);
+?"Temporary BOX and water box removed; width back to 400 nm (suspended model restored)";

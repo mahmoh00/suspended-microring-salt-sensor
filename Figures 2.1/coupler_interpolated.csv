@@ -1,0 +1,17 @@
+gap_nm,kappa2,t,source
+150,0.08362,0.95721,FDTD
+160,0.07164,0.96345,interpolated
+170,0.06138,0.96876,interpolated
+180,0.05259,0.97329,interpolated
+190,0.04505,0.97716,interpolated
+200,0.03860,0.98046,FDTD
+210,0.03310,0.98326,interpolated
+220,0.02839,0.98565,interpolated
+230,0.02434,0.98770,interpolated
+240,0.02087,0.98946,interpolated
+250,0.01790,0.99096,FDTD
+260,0.01535,0.99222,interpolated
+270,0.01316,0.99331,interpolated
+280,0.01129,0.99425,interpolated
+290,0.00968,0.99505,interpolated
+300,0.00830,0.99574,FDTD
